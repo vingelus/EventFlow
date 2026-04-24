@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Add Event | EventFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .form-card { background: white; border-radius: 1.5rem; border: 1px solid #e2e8f0; padding: 2rem; }
+        .input-group label { display: block; font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.5rem; }
+        .input-field { width: 100%; border-bottom: 2px solid #f1f5f9; padding: 0.5rem 0; outline: none; transition: border-color 0.2s; }
+        .input-field:focus { border-color: #006ce4; }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+    <nav class="bg-white border-b px-12 py-3 flex items-center justify-between sticky top-0 z-50">
+    <div class="flex items-center gap-2">
+        <a href="index.html" class="text-[#0056b3] font-extrabold text-xl tracking-tight">EVENTFLOW</a>
+    </div>
+
+    <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 mr-2 border-r pr-4 border-slate-200">
+            <div class="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 shrink-0">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"></path>
+                </svg>
+            </div>
+            <span id="admin-name" class="text-sm font-bold text-slate-700 leading-none"></span>
+        </div>
+
+        <button onclick="window.location.href='index.html'" class="text-xs font-bold text-slate-400 hover:text-red-600 uppercase transition-colors">Cancel</button>
+    </div>
+</nav>
+
+    <main class="max-w-4xl mx-auto mt-12 px-6">
+        <form id="master-sync-form" class="space-y-8">
+            <section class="form-card">
+                <h2 class="text-lg font-extrabold text-slate-800 mb-6 uppercase tracking-tight">1. Venue Location</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="input-group"><label>Venue Name</label><input type="text" id="v-name" required class="input-field"></div>
+                    <div class="input-group"><label>Location</label><input type="text" id="v-location" required class="input-field"></div>
+                </div>
+            </section>
+
+            <section class="form-card">
+                <h2 class="text-lg font-extrabold text-slate-800 mb-6 uppercase tracking-tight">2. Event Details</h2>
+                <div class="space-y-6">
+                    <div class="input-group"><label>Event Name</label><input type="text" id="e-name" required class="input-field text-lg font-bold"></div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="input-group"><label>Date</label><input type="date" id="e-date" required class="input-field"></div>
+                        <div class="input-group"><label>Time</label><input type="time" id="e-time" required class="input-field"></div>
+                        <div class="input-group"><label>Image URL</label><input type="url" id="e-image" class="input-field"></div>
+                    </div>
+                    <div class="input-group"><label>Description</label><textarea id="e-desc" rows="3" class="w-full border-2 border-slate-50 rounded-xl p-4 outline-none focus:border-blue-500"></textarea></div>
+                </div>
+            </section>
+
+            <section class="form-card">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-extrabold text-slate-800 uppercase tracking-tight">3. Ticket Tiers</h2>
+                    <button type="button" onclick="addTier()" class="text-[10px] font-black bg-blue-50 text-blue-600 px-3 py-1 rounded-lg">+ ADD TIER</button>
+                </div>
+                <div id="tier-container" class="space-y-4">
+                    <div class="tier-row grid grid-cols-1 md:grid-cols-3 gap-6 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                        <div class="input-group"><label>Tier Name</label><input type="text" required class="t-name w-full bg-transparent border-b border-slate-200 py-1 outline-none font-bold"></div>
+                        <div class="input-group"><label>Price (₱)</label><input type="number" required class="t-price w-full bg-transparent border-b border-slate-200 py-1 outline-none font-bold"></div>
+                        <div class="input-group"><label>Quantity</label><input type="number" required class="t-qty w-full bg-transparent border-b border-slate-200 py-1 outline-none font-bold"></div>
+                    </div>
+                </div>
+            </section>
+
+            <button type="submit" id="submit-btn" class="w-full bg-[#006ce4] text-white font-black py-5 rounded-2xl shadow-xl hover:bg-blue-700 transition-all uppercase tracking-widest">
+                Add Event
+            </button>
+        </form>
+    </main>
+
+    <script>
+        const token = localStorage.getItem("access");
+        if (!token) window.location.href = "login.html";
+        document.getElementById('admin-name').innerText = ` ${localStorage.getItem("username") || 'Unknown'}`;
+
+        function addTier() {
+            const container = document.getElementById('tier-container');
+            const newRow = container.querySelector('.tier-row').cloneNode(true);
+            newRow.querySelectorAll('input').forEach(i => i.value = '');
+            container.appendChild(newRow);
+        }
+
+        document.getElementById('master-sync-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.innerText = "SYNCING DATA...";
+
+            try {
+                // 1. Create Venue
+                const vRes = await fetch('http://127.0.0.1:8000/api/venues/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({
+                        name: document.getElementById('v-name').value,
+                        location: document.getElementById('v-location').value
+                    })
+                });
+                if (!vRes.ok) throw new Error("Venue Creation Failed");
+                const venue = await vRes.json();
+
+                // 2. Create Event - Using venue_id to match your EventSerializer write_only field
+                const eRes = await fetch('http://127.0.0.1:8000/api/events/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({
+                        name: document.getElementById('e-name').value,
+                        date: document.getElementById('e-date').value,
+                        time: document.getElementById('e-time').value,
+                        description: document.getElementById('e-desc').value,
+                        venue_id: venue.id,
+                        image: document.getElementById('e-image').value || null
+                    })
+                });
+                if (!eRes.ok) {
+                    const errorMsg = await eRes.json();
+                    throw new Error(`Event Creation Failed: ${JSON.stringify(errorMsg)}`);
+                }
+                const event = await eRes.json();
+
+                // 3. Create Tiers & Inventory
+                const tiers = document.querySelectorAll('.tier-row');
+                for (const tier of tiers) {
+                    const name = tier.querySelector('.t-name').value;
+                    const price = parseFloat(tier.querySelector('.t-price').value);
+                    const qty = parseInt(tier.querySelector('.t-qty').value);
+
+                    // STEP A: Create Ticket Type
+                    const tRes = await fetch('http://127.0.0.1:8000/api/tickets/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                        body: JSON.stringify({
+                            event: event.id,
+                            name: name,
+                            price: price
+                        })
+                    });
+                    if (!tRes.ok) throw new Error(`Failed to create tier: ${name}`);
+                    const ticket = await tRes.json();
+
+                    // STEP B: Create Inventory Record (Linked via ticket_type ID)
+                    const invRes = await fetch('http://127.0.0.1:8000/api/inventory/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                        body: JSON.stringify({
+                            ticket_type: ticket.id,
+                            total_quantity: qty,
+                            sold_quantity: 0
+                        })
+                    });
+
+                    if (!invRes.ok) {
+                        const errData = await invRes.json();
+                        console.error("Inventory Error:", errData);
+                        throw new Error(`Failed to sync inventory for: ${name}`);
+                    }
+                }
+
+                alert("Full Event Sync Successful!");
+                window.location.href = "index.html";
+
+            } catch (err) {
+                alert("Critical Sync Error: " + err.message);
+                btn.disabled = false;
+                btn.innerText = "RETRY SYNC";
+            }
+        });
+    </script>
+</body>
+</html>

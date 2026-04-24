@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout | EventFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f1f5f9; }
+        .checkout-container { max-width: 900px; margin: 40px auto; }
+    </style>
+</head>
+<body>
+
+<nav class="bg-white border-b px-12 py-3 flex items-center justify-between sticky top-0 z-50">
+    <div class="flex items-center gap-2">
+        <a href="index.html" class="text-[#0056b3] font-extrabold text-xl tracking-tight uppercase">EventFlow</a>
+    </div>
+
+    <div id="nav-auth-group" class="flex items-center gap-3"></div>
+</nav>
+
+<div class="checkout-container px-6">
+    <h1 class="text-3xl font-extrabold text-slate-800 mb-8">Checkout</h1>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+            <h2 class="text-xl font-bold mb-6 text-slate-800">Customer Information</h2>
+            <form id="purchase-form">
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-2">Quantity</label>
+                    <input type="number" id="qty" value="1" min="1" max="10"
+                           class="w-full border border-slate-200 rounded-lg p-3 outline-none focus:border-blue-500 transition-all">
+                </div>
+
+                <div class="mb-6 p-4 bg-slate-50 rounded-xl border border-slate-100">
+                    <p class="text-sm text-slate-500">
+                        The ticket will be sent to your email:
+                        <span id="user-email-display" class="font-bold text-slate-700 italic text-sm">Loading email...</span>
+                    </p>
+                </div>
+
+                <div id="auth-notice" class="hidden p-4 bg-amber-50 text-amber-700 text-sm rounded-lg mb-6">
+                    You must be logged in to complete this purchase.
+                </div>
+
+                <button type="submit" id="confirm-btn" class="w-full bg-[#00a67e] text-white font-bold py-4 rounded-xl shadow-lg hover:bg-[#008f6c] transition-all uppercase tracking-wide">
+                    Confirm Purchase
+                </button>
+            </form>
+        </div>
+
+        <div class="bg-slate-800 text-white p-8 rounded-2xl shadow-xl">
+            <h2 class="text-xl font-bold mb-6 text-slate-400">Order Summary</h2>
+            <div id="order-summary">
+                <p class="text-sm text-slate-400 mb-1 uppercase tracking-tighter text-[10px] font-bold">Event</p>
+                <h3 id="summary-event" class="text-xl font-bold mb-4">-</h3>
+
+                <p class="text-sm text-slate-400 mb-1 uppercase tracking-tighter text-[10px] font-bold">Ticket Type</p>
+                <h3 id="summary-ticket" class="text-lg font-semibold mb-6">-</h3>
+
+                <div class="border-t border-slate-700 pt-6 mt-6">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-slate-400 text-sm">Price per ticket</span>
+                        <span id="summary-price" class="font-bold text-lg">₱0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-2xl font-extrabold mt-4 pt-4 border-t border-slate-700">
+                        <span>Total</span>
+                        <span id="summary-total" class="text-emerald-400">₱0.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const ticketId = params.get('ticket_id');
+    const eventId = params.get('event_id');
+
+    const token = localStorage.getItem("access");
+    const isStaff = localStorage.getItem("is_staff") === "true";
+    const username = localStorage.getItem("username") || "User";
+
+    // Use the key stored during login
+    const userEmail = localStorage.getItem("user_email") || "No email found (Please re-login)";
+
+    function renderNav() {
+        const authGroup = document.getElementById('nav-auth-group');
+
+        if (token) {
+            authGroup.innerHTML = `
+                <div class="flex items-center gap-2 mr-4 border-r pr-4 border-slate-200">
+                    <div class="w-8 h-8 bg-slate-200 rounded-full flex items-center justify-center text-slate-500">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-bold text-slate-700">${username}</span>
+                </div>
+                ${isStaff ? `<a href="dashboard.html" class="text-xs font-bold text-slate-500 hover:text-blue-600 uppercase tracking-wider mr-2">Dashboard</a>` : ''}
+                <button onclick="logout()" class="bg-slate-100 text-slate-600 text-sm font-bold px-5 py-2 rounded-md hover:bg-red-50 hover:text-red-600 transition-colors">LOGOUT</button>
+            `;
+        } else {
+            authGroup.innerHTML = `
+                <a href="login.html" class="text-sm font-bold px-4 text-gray-700 hover:text-blue-600">LOGIN</a>
+                <a href="register.html" class="bg-[#00a67e] text-white text-sm font-bold px-5 py-2 rounded-md hover:bg-[#008f6c]">SIGN UP</a>
+            `;
+        }
+    }
+
+    function logout() {
+        localStorage.clear(); // Clears token and email
+        window.location.href = "index.html";
+    }
+
+    let pricePerTicket = 0;
+
+    async function initCheckout() {
+        // Update the UI with the saved email
+        const emailContainer = document.getElementById('user-email-display');
+        emailContainer.innerText = userEmail;
+
+        // Visual warning if email is missing
+        if (userEmail.includes("No email found")) {
+            emailContainer.classList.add('text-red-500');
+        }
+
+        if (!token) {
+            document.getElementById('confirm-btn').disabled = true;
+            document.getElementById('confirm-btn').classList.add('opacity-50', 'cursor-not-allowed');
+            document.getElementById('auth-notice').classList.remove('hidden');
+        }
+
+        try {
+            const res = await fetch(`http://127.0.0.1:8000/api/events/${eventId}/`);
+            const event = await res.json();
+            const ticket = event.ticket_types.find(t => t.id == ticketId);
+
+            document.getElementById('summary-event').innerText = event.name;
+            document.getElementById('summary-ticket').innerText = ticket.name;
+            pricePerTicket = parseFloat(ticket.price);
+            document.getElementById('summary-price').innerText = `₱${pricePerTicket.toLocaleString()}`;
+
+            updateTotal();
+        } catch (e) {
+            console.error("Error loading checkout data");
+        }
+    }
+
+    function updateTotal() {
+        const qty = document.getElementById('qty').value;
+        const total = qty * pricePerTicket;
+        document.getElementById('summary-total').innerText = `₱${total.toLocaleString()}`;
+    }
+
+    document.getElementById('qty').addEventListener('input', updateTotal);
+
+    document.getElementById('purchase-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const payload = {
+            ticket_type_id: ticketId,
+            quantity: document.getElementById('qty').value
+        };
+
+        const response = await fetch('http://127.0.0.1:8000/api/purchase/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+            alert("Transaction Successful! Enjoy your event.");
+            window.location.href = "index.html";
+        } else {
+            const err = await response.json();
+            alert("Error: " + (err.detail || "Something went wrong"));
+        }
+    });
+
+    renderNav();
+    initCheckout();
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | EventFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f9fafb; color: #1f2937; }
+        .stat-card { background: white; border: 1px solid #e5e7eb; padding: 24px; border-radius: 12px; transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <nav class="bg-white border-b px-12 py-3 flex items-center justify-between sticky top-0 z-50">
+        <div class="flex items-center gap-2">
+            <a href="index.html" class="text-[#0056b3] font-extrabold text-xl tracking-tight">EVENTFLOW</a>
+        </div>
+        <div id="nav-auth-group" class="flex items-center gap-3"></div>
+    </nav>
+
+    <div class="max-w-[1240px] mx-auto py-10 px-6">
+        <div class="mb-8">
+            <h1 class="text-[28px] font-extrabold text-slate-800 tracking-tight">ADMIN DASHBOARD</h1>
+            <p class="text-gray-400 text-sm mt-1">Real-time sales history and revenue monitoring</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="stat-card shadow-sm">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Total Revenue</p>
+                <h2 id="total-revenue" class="text-3xl font-extrabold text-emerald-600">₱0.00</h2>
+            </div>
+            <div class="stat-card shadow-sm">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Tickets Sold</p>
+                <h2 id="total-tickets" class="text-3xl font-extrabold text-slate-800">0</h2>
+            </div>
+            <div class="stat-card shadow-sm">
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Total Transactions</p>
+                <h2 id="total-transactions" class="text-3xl font-extrabold text-[#006ce4]">0</h2>
+            </div>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-8 py-5 border-b bg-gray-50 flex justify-between items-center">
+                <h3 class="font-bold text-slate-700 uppercase tracking-tight text-sm">Recent Transactions</h3>
+                <span class="text-[10px] bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-bold">LIVE UPDATE</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-[#f8fafc] border-b text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-8 py-4">Transaction ID</th>
+                            <th class="px-8 py-4">Customer</th>
+                            <th class="px-8 py-4">Event & Ticket</th>
+                            <th class="px-8 py-4 text-center">Qty</th>
+                            <th class="px-8 py-4">Total Price</th>
+                            <th class="px-8 py-4">Date Purchased</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sales-table-body" class="divide-y divide-gray-100 text-[13px]">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_SALES_URL = "http://127.0.0.1:8000/api/sales-history/";
+        const token = localStorage.getItem("access");
+        const isAdmin = localStorage.getItem("is_admin") === "true";
+        const username = localStorage.getItem("username") || "Admin";
+
+        // Security check: Only admins can stay here
+        if (!token || !isAdmin) {
+            alert("Access Denied: Admin only.");
+            window.location.href = "index.html";
+        }
+
+        function renderNav() {
+            const authGroup = document.getElementById('nav-auth-group');
+            authGroup.innerHTML = `
+                <div class="flex items-center gap-2 mr-4 border-r pr-4 border-slate-200">
+                    <div class="w-8 h-8 bg-slate-200 rounded-full flex items-center justify-center text-slate-500">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/></svg>
+                    </div>
+                    <span class="text-sm font-bold text-slate-700">${username}</span>
+                </div>
+                <button onclick="logout()" class="bg-slate-100 text-slate-600 text-sm font-bold px-5 py-2 rounded-md hover:bg-red-50 hover:text-red-600 transition-colors">LOGOUT</button>
+            `;
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = "index.html";
+        }
+
+        // Helper function to format date consistently
+        function formatDisplayDate(dateString) {
+            if (!dateString) return "N/A";
+            const date = new Date(dateString);
+            if (isNaN(date)) return dateString; // If backend sent a pre-formatted string, use it
+
+            return date.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        async function fetchSalesData() {
+            try {
+                const response = await fetch(API_SALES_URL, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (!response.ok) throw new Error("Failed to fetch");
+
+                const data = await response.json();
+                const tableBody = document.getElementById('sales-table-body');
+
+                let revenueTotal = 0;
+                let ticketTotal = 0;
+
+                tableBody.innerHTML = '';
+
+                data.forEach(sale => {
+                    revenueTotal += parseFloat(sale.total_price);
+                    ticketTotal += sale.quantity;
+
+                    // Handling potential different key names from Serializer
+                    const dateDisplay = formatDisplayDate(sale.purchase_date || sale.created_at);
+
+                    tableBody.innerHTML += `
+                        <tr class="hover:bg-gray-50/80 transition-colors">
+                            <td class="px-8 py-4 font-mono text-xs text-gray-400">#${sale.id}</td>
+                            <td class="px-8 py-4 font-bold text-slate-700">${sale.customer_name || 'Anonymous'}</td>
+                            <td class="px-8 py-4">
+                                <div class="font-semibold text-slate-800">${sale.event_name}</div>
+                                <div class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">${sale.ticket_name || sale.ticket_type_name}</div>
+                            </td>
+                            <td class="px-8 py-4 text-center font-medium">${sale.quantity}</td>
+                            <td class="px-8 py-4 font-extrabold text-emerald-600">₱${parseFloat(sale.total_price).toLocaleString()}</td>
+                            <td class="px-8 py-4 text-slate-500 font-medium">${dateDisplay}</td>
+                        </tr>
+                    `;
+                });
+
+                document.getElementById('total-revenue').innerText = `₱${revenueTotal.toLocaleString()}`;
+                document.getElementById('total-tickets').innerText = ticketTotal;
+                document.getElementById('total-transactions').innerText = data.length;
+
+            } catch (error) {
+                console.error("Sales Fetch Error:", error);
+                document.getElementById('sales-table-body').innerHTML = `
+                    <tr><td colspan="6" class="px-8 py-10 text-center text-red-500 font-bold">Error loading sales data. Please try again.</td></tr>
+                `;
+            }
+        }
+
+        renderNav();
+        fetchSalesData();
+    </script>
+</body>
+</html>

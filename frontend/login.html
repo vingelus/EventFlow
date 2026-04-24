@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | EventFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="bg-slate-50 flex items-center justify-center min-h-screen font-['Plus_Jakarta_Sans']">
+
+<div class="bg-white p-10 rounded-3xl shadow-xl border border-slate-100 w-full max-w-md">
+    <div class="text-center mb-8">
+        <h1 class="text-[#0056b3] font-extrabold text-2xl tracking-tighter mb-2">EVENTFLOW</h1>
+        <h2 class="text-xl font-bold text-slate-800">Welcome Back</h2>
+        <p class="text-slate-400 text-sm">Please enter your credentials</p>
+    </div>
+
+    <form id="login-form" class="space-y-5">
+        <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Username</label>
+            <input type="text" id="user" required class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500">
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Password</label>
+            <input type="password" id="pass" required class="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-blue-500">
+        </div>
+        <button type="submit" class="w-full bg-[#006ce4] text-white font-bold py-4 rounded-xl shadow-lg hover:bg-blue-700 transition-all">
+            LOGIN
+        </button>
+    </form>
+
+    <p class="text-center text-sm text-slate-500 mt-6">
+        Don't have an account? <a href="register.html" class="text-[#00a67e] font-bold">Sign up free</a>
+    </p>
+</div>
+
+<script>
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            username: document.getElementById('user').value,
+            password: document.getElementById('pass').value
+        };
+
+        try {
+            const res = await fetch('http://127.0.0.1:8000/api/login/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                // 1. Save the access token
+                localStorage.setItem("access", data.access);
+
+                // 2. Save the admin status (from your 'is_admin' key in views.py)
+                localStorage.setItem("is_admin", data.is_admin);
+
+                localStorage.setItem("username", data.username);
+
+                localStorage.setItem("user_email", data.email);
+
+                alert("Login Successful!");
+                window.location.href = "index.html";
+            } else {
+                alert("Error: " + (data.error || "Invalid credentials."));
+            }
+        } catch (error) {
+            console.error("Login Error:", error);
+            alert("Failed to connect to the server.");
+        }
+    });
+</script>
+</body>
+</html>
